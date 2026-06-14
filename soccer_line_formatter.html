@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>サッカー連絡 LINE整形ツール</title>
+<style>
+:root {
+  --green: #1a7a4a;
+  --green-light: #e8f5ee;
+  --green-mid: #2d9e62;
+  --accent: #f0a500;
+  --bg: #f5f7f5;
+  --card: #ffffff;
+  --text: #1a1a1a;
+  --text-sub: #6b7280;
+  --border: #e0e5e0;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; min-height: 100vh; padding-bottom: 40px; }
+
+.app-header { background: var(--green); padding: 16px 20px 14px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.app-header .icon { font-size: 22px; }
+.app-header h1 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: 0.02em; }
+
+.tab-bar { display: flex; background: var(--card); border-bottom: 1.5px solid var(--border); position: sticky; top: 54px; z-index: 99; }
+.tab { flex: 1; padding: 12px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-sub); cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; }
+.tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+.page { display: none; padding: 16px; }
+.page.active { display: block; }
+
+.card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.card-title { font-size: 11px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.card-title::before { content: ''; display: block; width: 3px; height: 13px; background: var(--green); border-radius: 2px; }
+
+.tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { font-size: 13px; padding: 6px 14px; border-radius: 20px; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--text-sub); font-weight: 500; transition: all 0.15s; user-select: none; }
+.tag.active { background: var(--green); color: #fff; border-color: var(--green); }
+
+.field-label { font-size: 12px; color: var(--text-sub); margin-bottom: 6px; margin-top: 14px; font-weight: 500; }
+.field-label:first-child { margin-top: 0; }
+
+.cal-trigger { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; cursor: pointer; background: #fff; font-size: 14px; color: var(--text); user-select: none; }
+.cal-trigger.has-value { border-color: var(--green-mid); background: var(--green-light); color: var(--green); font-weight: 600; }
+.cal-trigger .placeholder { color: var(--text-sub); font-weight: 400; }
+
+.cal-popup { display: none; background: #fff; border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px; margin-top: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.12); }
+.cal-popup.open { display: block; }
+.cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cal-title-text { font-size: 15px; font-weight: 700; color: var(--text); }
+.cal-nav { background: none; border: 1.5px solid var(--border); border-radius: var(--radius-sm); width: 34px; height: 34px; cursor: pointer; font-size: 18px; color: var(--text); display: flex; align-items: center; justify-content: center; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-day-name { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-sub); padding: 4px 0 6px; }
+.cal-day-name.sun { color: #dc2626; }
+.cal-day-name.sat { color: #2563eb; }
+.cal-day { text-align: center; font-size: 14px; padding: 7px 2px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text); }
+.cal-day:hover:not(.empty) { background: var(--green-light); }
+.cal-day.selected { background: var(--green); color: #fff; font-weight: 700; }
+.cal-day.empty { cursor: default; }
+.cal-day.sunday { color: #dc2626; }
+.cal-day.saturday { color: #2563eb; }
+.cal-day.selected.sunday, .cal-day.selected.saturday { color: #fff; }
+
+textarea, input[type="text"] { width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 14px; background: #fafafa; color: var(--text); line-height: 1.75; font-family: inherit; }
+textarea { resize: vertical; }
+textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--green-mid); }
+
+.preview-box { background: #fafafa; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: 14px; line-height: 1.9; white-space: pre-wrap; color: var(--text); min-height: 100px; word-break: break-all; }
+.preview-empty { color: var(--text-sub); font-size: 13px; }
+
+.btn { width: 100%; border: none; border-radius: var(--radius-sm); padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s; }
+.btn:active { transform: scale(0.98); }
+.btn-copy { background: var(--green); color: #fff; margin-top: 12px; }
+.btn-save { background: var(--accent); color: #fff; margin-top: 10px; font-size: 13px; padding: 10px; }
+.btn-dl { background: #2563eb; color: #fff; font-size: 13px; padding: 11px; margin-top: 0; }
+
+.copied-msg { font-size: 13px; color: var(--green); text-align: center; margin-top: 10px; display: none; font-weight: 600; }
+
+.history-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-chip { font-size: 12px; padding: 5px 12px; border-radius: 20px; background: var(--green-light); color: var(--green); border: 1.5px solid #b6dfc8; cursor: pointer; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.history-chip .chip-del { color: #999; font-size: 14px; }
+.empty-history { font-size: 13px; color: var(--text-sub); padding: 8px 0; }
+
+.history-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 380px; }
+thead th { background: var(--green); color: #fff; padding: 10px 8px; text-align: left; font-size: 12px; font-weight: 600; white-space: nowrap; }
+tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr:nth-child(even) { background: var(--green-light); }
+tbody td { padding: 9px 8px; vertical-align: middle; }
+.td-match { font-weight: 600; color: var(--text); }
+.td-date { color: var(--text-sub); white-space: nowrap; }
+.td-grade { display: inline-block; background: var(--green); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 700; }
+.td-type { font-size: 12px; color: var(--text-sub); white-space: nowrap; }
+.td-del { color: #ccc; cursor: pointer; font-size: 16px; text-align: center; }
+.td-del:hover { color: #dc2626; }
+
+.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat-card { background: var(--card); border-radius: var(--radius-sm); padding: 12px 10px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.stat-num { font-size: 24px; font-weight: 800; color: var(--green); }
+.stat-label { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+
+.filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.filter-tag { font-size: 12px; padding: 4px 12px; border-radius: 20px; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--text-sub); }
+.filter-tag.active { background: var(--green); color: #fff; border-color: var(--green); }
+
+.dl-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.dl-row .btn { flex: 1; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <span class="icon">⚽</span>
+  <h1>サッカー連絡 LINE整形ツール</h1>
+</header>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab('format')">✏️ 整形</div>
+  <div class="tab" onclick="switchTab('history')">📋 履歴</div>
+</div>
+
+<!-- ===== 整形タブ ===== -->
+<div class="page active" id="page-format">
+
+  <div class="card">
+    <div class="card-title">学年</div>
+    <div class="tag-row" id="grade-tags">
+      <span class="tag active" onclick="setGrade(this,'U8')">U8</span>
+      <span class="tag" onclick="setGrade(this,'U9')">U9</span>
+      <span class="tag" onclick="setGrade(this,'U10')">U10</span>
+      <span class="tag" onclick="setGrade(this,'U11')">U11</span>
+      <span class="tag" onclick="setGrade(this,'U12')">U12</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">種類</div>
+    <div class="tag-row" id="type-tags">
+      <span class="tag active" onclick="setType(this,'出欠確認',true,true,false)">出欠確認</span>
+      <span class="tag" onclick="setType(this,'配車確認',true,true,false)">配車確認</span>
+      <span class="tag" onclick="setType(this,'配車決定',false,false,true)">配車決定</span>
+      <span class="tag" onclick="setType(this,'会場詳細連絡',false,true,false)">会場詳細連絡</span>
+      <span class="tag" onclick="setType(this,'その他',false,true,false)">その他</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">試合情報</div>
+
+    <p class="field-label">履歴から選ぶ</p>
+    <div class="history-chips" id="history-chips"><p class="empty-history">まだ履歴がありません</p></div>
+
+    <p class="field-label">試合日</p>
+    <div class="cal-trigger" id="date-trigger" onclick="toggleCal('date')">
+      <span>📅</span><span id="date-display" class="placeholder">日付を選ぶ</span>
+    </div>
+    <div class="cal-popup" id="cal-date">
+      <div class="cal-header">
+        <button class="cal-nav" onclick="prevMonth('date')">‹</button>
+        <span class="cal-title-text" id="cal-date-title"></span>
+        <button class="cal-nav" onclick="nextMonth('date')">›</button>
+      </div>
+      <div class="cal-grid" id="cal-date-grid"></div>
+    </div>
+
+    <p class="field-label">試合名・大会名</p>
+    <input type="text" id="match-input" placeholder="○○カップ戦" oninput="buildPreview()">
+
+    <button class="btn btn-save" onclick="saveHistory()">📌 この試合を履歴に保存</button>
+
+    <div id="deadline-wrap" style="display:none; margin-top:4px;">
+      <p class="field-label">回答期日</p>
+      <div class="cal-trigger" id="deadline-trigger" onclick="toggleCal('deadline')">
+        <span>📅</span><span id="deadline-display" class="placeholder">日付を選ぶ</span>
+      </div>
+      <div class="cal-popup" id="cal-deadline">
+        <div class="cal-header">
+          <button class="cal-nav" onclick="prevMonth('deadline')">‹</button>
+          <span class="cal-title-text" id="cal-deadline-title"></span>
+          <button class="cal-nav" onclick="nextMonth('deadline')">›</button>
+        </div>
+        <div class="cal-grid" id="cal-deadline-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- コーチのメール本文（配車決定以外） -->
+  <div class="card" id="body-card">
+    <div class="card-title">コーチのメール本文</div>
+    <textarea id="body-input" rows="7" placeholder="ここにコーチのメール本文をそのままペーストしてください" oninput="buildPreview()"></textarea>
+  </div>
+
+  <!-- 配車決定：自由入力欄 -->
+  <div class="card" id="free-card" style="display:none;">
+    <div class="card-title">連絡内容（自由入力）</div>
+    <textarea id="free-input" rows="7" placeholder="例：&#10;配車は以下の通りです。&#10;&#10;①〇〇さん車　→　〇〇くん、〇〇くん&#10;②△△さん車　→　△△くん、△△くん&#10;&#10;集合時間：8:30" oninput="buildPreview()"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-title">プレビュー</div>
+    <div class="preview-box" id="preview-box"><span class="preview-empty">上の項目を入力すると、ここにLINE用の文章が表示されます</span></div>
+    <button class="btn btn-copy" onclick="copyAll()">📋 全文コピーしてLINEへ</button>
+    <p class="copied-msg" id="copied-msg">✓ コピーしました！LINEに貼り付けてください</p>
+  </div>
+
+</div>
+
+<!-- ===== 履歴タブ ===== -->
+<div class="page" id="page-history">
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-num" id="stat-total">0</div><div class="stat-label">合計</div></div>
+    <div class="stat-card"><div class="stat-num" id="stat-month">0</div><div class="stat-label">今月</div></div>
+    <div class="stat-card"><div class="stat-num" id="stat-year">0</div><div class="stat-label">今年</div></div>
+  </div>
+
+  <div class="dl-row">
+    <button class="btn btn-dl" onclick="downloadCSV()">📥 CSVダウンロード（Excel用）</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">フィルター</div>
+    <div class="filter-row" id="filter-grade">
+      <span class="filter-tag active" onclick="setFilter(this,'すべて')">すべて</span>
+      <span class="filter-tag" onclick="setFilter(this,'U8')">U8</span>
+      <span class="filter-tag" onclick="setFilter(this,'U9')">U9</span>
+      <span class="filter-tag" onclick="setFilter(this,'U10')">U10</span>
+      <span class="filter-tag" onclick="setFilter(this,'U11')">U11</span>
+      <span class="filter-tag" onclick="setFilter(this,'U12')">U12</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">試合履歴一覧</div>
+    <div class="history-table-wrap">
+      <table id="history-table">
+        <thead>
+          <tr>
+            <th>試合名</th>
+            <th>試合日</th>
+            <th>学年</th>
+            <th>種類</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody"></tbody>
+      </table>
+    </div>
+    <p class="empty-history" id="history-empty" style="display:none;text-align:center;padding:20px 0;">まだ履歴がありません。整形タブで試合を保存してください。</p>
+  </div>
+
+</div>
+
+<script>
+const DAYS = ['日','月','火','水','木','金','土'];
+let grade = 'U8';
+let msgType = '出欠確認';
+let needDeadline = true;
+let showCoachLine = true;
+let showFreeInput = false;
+const cals = {
+  date: { year: null, month: null, selected: null },
+  deadline: { year: null, month: null, selected: null }
+};
+let filterGrade = 'すべて';
+
+function init() {
+  const now = new Date();
+  ['date','deadline'].forEach(id => {
+    cals[id].year = now.getFullYear();
+    cals[id].month = now.getMonth();
+    renderCal(id);
+  });
+  renderHistoryChips();
+  renderHistoryTable();
+  updateStats();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='format'&&i===0)||(tab==='history'&&i===1)));
+  document.getElementById('page-format').classList.toggle('active', tab==='format');
+  document.getElementById('page-history').classList.toggle('active', tab==='history');
+  if (tab==='history') { renderHistoryTable(); updateStats(); }
+}
+
+function setGrade(el, val) {
+  grade = val;
+  document.querySelectorAll('#grade-tags .tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  buildPreview();
+}
+
+// coachLine: 「以下、コーチより連絡です」を表示するか
+// freeInput: 自由入力欄を表示するか（配車決定）
+function setType(el, val, deadline, coachLine, freeInput) {
+  msgType = val;
+  needDeadline = deadline;
+  showCoachLine = coachLine;
+  showFreeInput = freeInput;
+  document.querySelectorAll('#type-tags .tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('deadline-wrap').style.display = deadline ? 'block' : 'none';
+  document.getElementById('body-card').style.display = coachLine ? 'block' : 'none';
+  document.getElementById('free-card').style.display = freeInput ? 'block' : 'none';
+  buildPreview();
+}
+
+// カレンダー
+function toggleCal(id) {
+  const popup = document.getElementById('cal-'+id);
+  const isOpen = popup.classList.contains('open');
+  document.querySelectorAll('.cal-popup').forEach(p => p.classList.remove('open'));
+  if (!isOpen) popup.classList.add('open');
+}
+function prevMonth(id) {
+  cals[id].month--; if (cals[id].month<0){cals[id].month=11;cals[id].year--;} renderCal(id);
+}
+function nextMonth(id) {
+  cals[id].month++; if (cals[id].month>11){cals[id].month=0;cals[id].year++;} renderCal(id);
+}
+function renderCal(id) {
+  const {year,month,selected} = cals[id];
+  document.getElementById('cal-'+id+'-title').textContent = `${year}年${month+1}月`;
+  const grid = document.getElementById('cal-'+id+'-grid');
+  grid.innerHTML = '';
+  DAYS.forEach((d,i) => {
+    const el = document.createElement('div');
+    el.className = 'cal-day-name'+(i===0?' sun':i===6?' sat':'');
+    el.textContent = d; grid.appendChild(el);
+  });
+  const firstDay = new Date(year,month,1).getDay();
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  for (let i=0;i<firstDay;i++){const el=document.createElement('div');el.className='cal-day empty';grid.appendChild(el);}
+  for (let d=1;d<=daysInMonth;d++){
+    const dow=(firstDay+d-1)%7;
+    const key=`${year}-${month}-${d}`;
+    const el=document.createElement('div');
+    el.className='cal-day'+(dow===0?' sunday':dow===6?' saturday':'')+(selected===key?' selected':'');
+    el.textContent=d;
+    el.onclick=()=>selectDay(id,year,month,d,dow);
+    grid.appendChild(el);
+  }
+}
+function selectDay(id,year,month,day,dow){
+  cals[id].selected=`${year}-${month}-${day}`;
+  const formatted=`${month+1}/${day}（${DAYS[dow]}）`;
+  const disp=document.getElementById(id+'-display');
+  disp.textContent=formatted; disp.classList.remove('placeholder');
+  const trigger=document.getElementById(id+'-trigger');
+  if(trigger) trigger.classList.add('has-value');
+  document.getElementById('cal-'+id).classList.remove('open');
+  renderCal(id); buildPreview();
+}
+function getDateStr(id){
+  const el=document.getElementById(id+'-display');
+  return el.classList.contains('placeholder')?'':el.textContent;
+}
+
+// 履歴
+function loadHistory(){
+  try{return JSON.parse(localStorage.getItem('soccer_history')||'[]');}catch(e){return[];}
+}
+function saveHistory(){
+  const date=getDateStr('date');
+  const match=document.getElementById('match-input').value.trim();
+  if(!date&&!match){alert('試合日か試合名を入力してから保存してください');return;}
+  const history=loadHistory();
+  const dup=history.find(h=>h.date===date&&h.match===match&&h.grade===grade&&h.type===msgType);
+  if(dup){alert('同じ試合がすでに保存されています');return;}
+  const entry={id:Date.now(),date,match,grade,type:msgType};
+  history.unshift(entry);
+  localStorage.setItem('soccer_history',JSON.stringify(history.slice(0,200)));
+  renderHistoryChips(); renderHistoryTable(); updateStats();
+  alert('保存しました！');
+}
+function deleteHistoryItem(id){
+  if(!confirm('この履歴を削除しますか？'))return;
+  const history=loadHistory().filter(h=>h.id!==id);
+  localStorage.setItem('soccer_history',JSON.stringify(history));
+  renderHistoryChips(); renderHistoryTable(); updateStats();
+}
+function applyHistory(entry){
+  document.getElementById('match-input').value=entry.match||'';
+  if(entry.date){
+    const disp=document.getElementById('date-display');
+    disp.textContent=entry.date; disp.classList.remove('placeholder');
+    document.getElementById('date-trigger').classList.add('has-value');
+  }
+  buildPreview();
+  window.scrollTo(0,0);
+}
+function renderHistoryChips(){
+  const history=loadHistory().slice(0,8);
+  const el=document.getElementById('history-chips');
+  if(!history.length){el.innerHTML='<p class="empty-history">まだ履歴がありません</p>';return;}
+  el.innerHTML=history.map(h=>
+    `<span class="history-chip" onclick='applyHistory(${JSON.stringify(h).replace(/"/g,"&quot;")})'>${h.match||h.date||'試合'} <span class="chip-del" onclick="event.stopPropagation();deleteChip(${h.id})">✕</span></span>`
+  ).join('');
+}
+function deleteChip(id){
+  const history=loadHistory().filter(h=>h.id!==id);
+  localStorage.setItem('soccer_history',JSON.stringify(history));
+  renderHistoryChips(); renderHistoryTable(); updateStats();
+}
+
+function setFilter(el,val){
+  filterGrade=val;
+  document.querySelectorAll('#filter-grade .filter-tag').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderHistoryTable();
+}
+function renderHistoryTable(){
+  let history=loadHistory();
+  if(filterGrade!=='すべて') history=history.filter(h=>h.grade===filterGrade);
+  const tbody=document.getElementById('history-tbody');
+  const emptyEl=document.getElementById('history-empty');
+  if(!history.length){tbody.innerHTML='';emptyEl.style.display='block';return;}
+  emptyEl.style.display='none';
+  tbody.innerHTML=history.map(h=>`
+    <tr>
+      <td class="td-match">${esc(h.match)||'—'}</td>
+      <td class="td-date">${esc(h.date)||'—'}</td>
+      <td><span class="td-grade">${esc(h.grade)||'—'}</span></td>
+      <td class="td-type">${esc(h.type)||'—'}</td>
+      <td class="td-del" onclick="deleteHistoryItem(${h.id})">✕</td>
+    </tr>
+  `).join('');
+}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function updateStats(){
+  const history=loadHistory();
+  const now=new Date();
+  const thisMonth=history.filter(h=>{
+    if(!h.date)return false;
+    const m=h.date.match(/^(\d+)\//);
+    return m&&parseInt(m[1])===now.getMonth()+1;
+  }).length;
+  document.getElementById('stat-total').textContent=history.length;
+  document.getElementById('stat-month').textContent=thisMonth;
+  document.getElementById('stat-year').textContent=history.length;
+}
+
+// CSVダウンロード（Excel対応 BOM付きUTF-8）
+function downloadCSV(){
+  const history=loadHistory();
+  if(!history.length){alert('履歴がありません');return;}
+  const header=['試合名','試合日','学年','種類'];
+  const rows=history.map(h=>[
+    csvCell(h.match),csvCell(h.date),csvCell(h.grade),csvCell(h.type)
+  ]);
+  const csv='\uFEFF'+[header,...rows].map(r=>r.join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  const now=new Date();
+  a.download=`サッカー履歴_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function csvCell(val){
+  const s=String(val||'');
+  if(s.includes(',')||s.includes('"')||s.includes('\n')) return '"'+s.replace(/"/g,'""')+'"';
+  return s;
+}
+
+// プレビュー
+function buildPreview(){
+  const date=getDateStr('date');
+  const match=document.getElementById('match-input').value.trim();
+  const deadline=getDateStr('deadline');
+  const body=document.getElementById('body-input').value.trim();
+  const free=document.getElementById('free-input').value.trim();
+
+  let lines=[];
+  let header=`【${grade} ${msgType}】`;
+  if(date) header+=date;
+  if(date&&match) header+='　';
+  if(match) header+=match;
+  lines.push(header);
+
+  if(needDeadline&&deadline) lines.push(`＊回答期日：${deadline}`);
+
+  if(showFreeInput){
+    // 配車決定：自由入力のみ
+    if(free){lines.push('');lines.push(free);}
+  } else if(showCoachLine){
+    lines.push('');
+    lines.push('以下、コーチより連絡です。');
+    lines.push('ーーーーーーーーーー');
+    if(body) lines.push(body);
+  }
+
+  document.getElementById('preview-box').textContent=lines.join('\n');
+}
+
+function copyAll(){
+  const text=document.getElementById('preview-box').textContent;
+  if(!text||text.includes('上の項目'))return;
+  navigator.clipboard.writeText(text).then(()=>{
+    const msg=document.getElementById('copied-msg');
+    msg.style.display='block';
+    setTimeout(()=>msg.style.display='none',3000);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
